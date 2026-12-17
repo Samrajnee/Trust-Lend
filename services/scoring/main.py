@@ -1,9 +1,9 @@
 import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import FastAPI
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, BeforeValidator, Field, StrictInt
 
 from features import compute_features
 
@@ -35,9 +35,28 @@ class ScoreResponse(BaseModel):
     confidence: float
     reasons: list[Reason]
 
+def _to_date(value):
+    """Accept YYYY-MM-DD or a full ISO timestamp such as 2026-06-01T09:30:00Z."""
+    if isinstance(value, str):
+        try:
+            return datetime.date.fromisoformat(value)
+        except ValueError:
+            pass
+        try:
+            parsed = datetime.datetime.fromisoformat(value)
+        except ValueError:
+            return value  # not a date or timestamp: pydantic raises the usual 422
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(datetime.timezone.utc)
+        return parsed.date()
+    return value
+
+
+IsoDate = Annotated[datetime.date, BeforeValidator(_to_date)]
+
 
 class Transaction(BaseModel):
-    date: datetime.date
+    date: IsoDate
     amountPaise: StrictInt
     balancePaise: StrictInt
     category: str
