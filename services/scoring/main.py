@@ -1,14 +1,72 @@
+import logging
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, BeforeValidator, Field, StrictInt
 
 from features import UnsortedTransactionsError, compute_features
 
 app = FastAPI(title="TrustLend scoring service")
+
+logger = logging.getLogger("scoring")
+
+CORRELATION_HEADER = "X-Correlation-Id"
+
+
+def get_correlation_id(request: Request) -> str:
+    return getattr(request.state, "correlation_id", None) or str(uuid.uuid4())
+
+
+def error_response(request: Request, status_code: int, code: str, message: str) -> JSONResponse:
+    correlation_id = get_correlation_id(request)
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code, "message": message, "correlationId": correlation_id}},
+        headers={CORRELATION_HEADER: correlation_id},
+    )
+
+
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    # Use the caller's id if there is one, otherwise create one.
+    request.state.correlation_id = request.headers.get(CORRELATION_HEADER) or str(uuid.uuid4())
+    response = await call_next(request)
+    response.headers[CORRELATION_HEADER] = request.state.correlation_id
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    details = "; ".join(
+        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+        for error in exc.errors()
+    )
+    return error_response(request, 400, "VALIDATION_ERROR", details)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException):
+    # Unknown routes arrive here as 404.
+    if exc.status_code == 404:
+        return error_response(request, 404, "NOT_FOUND", "Route not found")
+    if exc.status_code in (400, 422):
+        return error_response(request, 400, "VALIDATION_ERROR", str(exc.detail))
+    return error_response(request, exc.status_code, "HTTP_ERROR", str(exc.detail))
+
+
+@app.exception_handler(Exception)
+async def unexpected_error_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error, correlationId=%s", get_correlation_id(request))
+    return error_response(request, 500, "INTERNAL_ERROR", "Unexpected error")
 
 
 class Features(BaseModel):

@@ -1,3 +1,4 @@
+import uuid
 import sys
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def test_score_returns_stub_in_final_shape():
 
 def test_score_rejects_invalid_body():
     response = client.post("/score", json={"applicantId": "not-a-uuid"})
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_features_endpoint_computes_from_transactions():
@@ -86,8 +87,9 @@ def test_features_endpoint_empty_list_returns_zeros():
 def test_features_endpoint_rejects_invalid_transaction():
     bad_date = {"date": "not-a-date", "amountPaise": 100, "balancePaise": 100, "category": "salary"}
     float_money = {"date": "2026-01-05", "amountPaise": 100.5, "balancePaise": 100, "category": "salary"}
-    assert client.post("/features", json={"transactions": [bad_date]}).status_code == 422
-    assert client.post("/features", json={"transactions": [float_money]}).status_code == 422
+    assert client.post("/features", json={"transactions": [bad_date]}).status_code == 400
+    assert client.post("/features", json={"transactions": [float_money]}).status_code == 400
+
 
 def test_features_endpoint_rejects_newest_first_statement():
     body = {
@@ -97,5 +99,62 @@ def test_features_endpoint_rejects_newest_first_statement():
         ]
     }
     response = client.post("/features", json=body)
-    assert response.status_code == 422
-    assert "oldest first" in response.json()["detail"]    
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert "oldest first" in error["message"]
+
+
+def test_bad_body_returns_standard_error():
+    response = client.post("/score", json={"applicantId": "not-a-uuid"})
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["message"]
+    assert error["correlationId"] == response.headers["X-Correlation-Id"]
+
+
+def test_unknown_route_returns_not_found():
+    response = client.get("/no-such-route")
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["code"] == "NOT_FOUND"
+    assert error["correlationId"] == response.headers["X-Correlation-Id"]
+
+
+def test_correlation_id_from_request_is_returned_in_header():
+    response = client.get("/health", headers={"X-Correlation-Id": "abc-123"})
+    assert response.headers["X-Correlation-Id"] == "abc-123"
+
+
+def test_correlation_id_is_created_when_missing():
+    response = client.get("/health")
+    uuid.UUID(response.headers["X-Correlation-Id"])  # raises if it is not a UUID
+
+
+def test_error_body_uses_the_request_correlation_id():
+    response = client.post(
+        "/score", json={"applicantId": "bad"}, headers={"X-Correlation-Id": "abc-123"}
+    )
+    assert response.headers["X-Correlation-Id"] == "abc-123"
+    assert response.json()["error"]["correlationId"] == "abc-123"
+
+
+def test_unexpected_error_returns_standard_body(monkeypatch):
+    def boom(_transactions):
+        raise RuntimeError("secret internal detail")
+
+    monkeypatch.setattr("main.compute_features", boom)
+    # raise_server_exceptions=False lets the test see the 500 instead of re-raising it
+    safe_client = TestClient(app, raise_server_exceptions=False)
+    body = {
+        "transactions": [
+            {"date": "2026-01-05", "amountPaise": 100, "balancePaise": 100, "category": "salary"}
+        ]
+    }
+    response = safe_client.post("/features", json=body)
+    assert response.status_code == 500
+    error = response.json()["error"]
+    assert error["code"] == "INTERNAL_ERROR"
+    assert "secret" not in error["message"]
+    assert error["correlationId"] == response.headers["X-Correlation-Id"]
