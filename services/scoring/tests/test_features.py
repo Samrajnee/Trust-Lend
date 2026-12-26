@@ -37,12 +37,14 @@ def test_two_months_by_hand():
     # and stability = 1 - 20000/80000 = 0.75.
     # Debits: 40000 + 30000 + 20000 + 45000 = 135000, so surplus = 25000/160000 = 0.15625.
     # Closing balances at or below 50000: 2026-01-20 (50000) and 2026-02-25 (45000).
+    # Low balance days: the balance is 50000 from 2026-01-20 and carries forward until
+    # 2026-02-03 (Jan 20-31 is 12 days, Feb 1-2 is 2 more, so 14), then 2026-02-25
+    # closes at 45000 for 1 more day. Total 15.
     result = compute_features(TWO_MONTHS)
     assert result["avgMonthlyIncomePaise"] == 80000
     assert result["incomeStability"] == pytest.approx(0.75)
     assert result["surplusRatio"] == pytest.approx(0.15625)
-    assert result["lowBalanceDays"] == 2
-
+    assert result["lowBalanceDays"] == 15
 
 def test_surplus_ratio_is_clamped_to_minus_one():
     # Income 100000, debits 300000, so (100000 - 300000)/100000 = -2, clamped to -1.
@@ -91,7 +93,7 @@ def test_closing_balance_uses_last_transaction_of_the_day():
 def test_credits_in_any_category_count_as_income():
     # Category "other" is not salary or gig_income, but a credit is a credit.
     # Income is 100000 in January and 100000 in February, 200000 over 2 months,
-    # so the average is 100000. Both months are equal, so stability = 1.
+    # so the average is 100000. Both months are equal, so stability = 1 - 0/100000 = 1.
     # Debits are 20000 + 20000 = 40000, so surplus = (200000 - 40000)/200000 = 0.8.
     # Closing balances are 100000, 80000, 180000 and 160000, all above 50000, so no low days.
     transactions = [
@@ -105,3 +107,24 @@ def test_credits_in_any_category_count_as_income():
     assert result["incomeStability"] == pytest.approx(1.0)
     assert result["surplusRatio"] == pytest.approx(0.8)
     assert result["lowBalanceDays"] == 0
+
+
+def test_quiet_days_carry_the_last_balance_forward():
+    # Balance is Rs 3 (300 paise) on 2026-06-01 and nothing happens until 2026-06-11.
+    # Days Jun 1 to Jun 10 are all low (10 days). Jun 11 closes at 100300, so it is not low.
+    transactions = [
+        tx("2026-06-01", 300, 300, "salary"),
+        tx("2026-06-11", 100000, 100300, "salary"),
+    ]
+    assert compute_features(transactions)["lowBalanceDays"] == 10
+
+
+def test_recovered_balance_stops_counting_after_a_gap():
+    # Low on Jun 1, recovers on Jun 2, then a quiet gap with a healthy balance.
+    # Only Jun 1 is low; the quiet days Jun 3-9 carry the healthy 200000 forward.
+    transactions = [
+        tx("2026-06-01", -10000, 40000, "groceries"),
+        tx("2026-06-02", 160000, 200000, "salary"),
+        tx("2026-06-10", -10000, 190000, "groceries"),
+    ]
+    assert compute_features(transactions)["lowBalanceDays"] == 1
