@@ -4,12 +4,14 @@ import {
   notFoundHandler,
 } from "@trustlend/common";
 import express from "express";
+import { createSimRouter } from "./routes";
 
-export function createApp() {
+export function createApp(deps: { now?: () => Date } = {}) {
   const app = express();
 
   // Track each incoming request.
   app.use(correlationMiddleware);
+  app.use(express.json({ limit: "100kb" }));
 
   // Check whether the SIM service is running.
   app.get("/health", (_req, res) => {
@@ -18,6 +20,9 @@ export function createApp() {
       service: "sim",
     });
   });
+
+  // Mock bank and mock Account Aggregator.
+  app.use(createSimRouter({ now: deps.now }));
 
   // Handle requests to unknown URLs.
   app.use(notFoundHandler);
