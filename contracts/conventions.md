@@ -11,7 +11,7 @@ Changes to these conventions are allowed only through a PR approved by Jeet.
 - Token lifetime: 1 hour.
 - Claims:
   - `sub` (user UUID)
-  - `role` (`applicant` | `officer` | `admin`)
+  - `role` (`applicant` | `officer` | `admin` | `lender`; service tokens use `service`, see section 6)
   - `iat`
   - `exp`
 
@@ -161,7 +161,13 @@ Whenever a new service-to-service call is introduced, its destination and permit
 | Destination Service | Allowed Callers |
 |---|---|
 | `scoring` | `lending` |
-| `sim` | `consent` |
+| `sim` | `consent`, `lender-onboarding`, `ledger` |
+| `consent` | `lending`, `marketplace` |
+| `lender-onboarding` | `marketplace` |
+| `ledger` | `marketplace`, `lending` |
+| `marketplace` | `lending` |
+| `lending` | `marketplace` |
+| `notifications` | `consent`, `lending`, `marketplace`, `lender-onboarding`, `ledger` |
 
 ### 6.7 Acting on Behalf of a User
 
@@ -193,3 +199,12 @@ Calls to `review-audit` continue using:
 `X-Service-Key: <AUDIT_SERVICE_KEY>`
 
 The existing audit authentication mechanism remains unchanged.
+
+### 6.10 Public and Internal Endpoints
+
+Each service separates its routes by who may call them:
+
+- **Public routes** (for example `/consents`) accept **user tokens only** (roles `applicant`, `lender`, `officer`, `admin`). A service token is rejected with `403 FORBIDDEN`.
+- **Internal routes** live under `/internal/` and accept **service tokens only** (section 6.4). A user token is rejected with `403 FORBIDDEN`.
+- `GET /health` is open to everyone.
+- Public routes must check that the caller owns the data they ask for. The caller of an internal route is trusted to have done that check; `X-On-Behalf-Of` is for the audit log only.
