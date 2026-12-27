@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 
 const [name, port] = process.argv.slice(2);
-if (!name || !port || !/^[a-z]+$/.test(name) || !/^\d{4}$/.test(port)) {
+if (!name || !port || !/^[a-z]+(-[a-z]+)*$/.test(name) || !/^\d{4}$/.test(port)) {
   console.error("Usage: node tools/new-service.mjs <name> <port>   (name: lowercase letters only)");
   process.exit(1);
 }
@@ -71,7 +71,7 @@ export function createApp(deps: AppDeps) {
     const user = res.locals.user as AuthUser;
     void emit({
       service: "__NAME__",
-      action: "__NAME__.pinged",
+      action: "__ACTION__.pinged",
       actorId: user.id,
       correlationId: String(res.locals.correlationId),
       payload: { role: user.role },
@@ -143,7 +143,7 @@ describe("__NAME__ skeleton", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ service: "__NAME__", userId, role: "applicant" });
     expect(emitAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ service: "__NAME__", action: "__NAME__.pinged", actorId: userId }),
+      expect.objectContaining({ service: "__NAME__", action: "__ACTION__.pinged", actorId: userId }),
     );
   });
 
@@ -156,7 +156,7 @@ describe("__NAME__ skeleton", () => {
 });
 `;
 
-const fill = (s) => s.replaceAll("__NAME__", name).replaceAll("__PORT__", port);
+const fill = (s) => s.replaceAll("__ACTION__", name.replaceAll("-", "")).replaceAll("__NAME__", name).replaceAll("__PORT__", port);
 writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
 writeFileSync(join(dir, "tsconfig.json"), tsconfig);
 writeFileSync(join(dir, "src", "app.ts"), fill(appTs));
