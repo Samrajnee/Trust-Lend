@@ -16,6 +16,7 @@ const password = process.env.SEED_PASSWORD ?? "Demo@12345";
 for (const [fullName, email, role] of [
   ["Demo Officer", "officer@trustlend.test", "officer"],
   ["Demo Admin", "admin@trustlend.test", "admin"],
+  ["Demo Lender", "lender@trustlend.test", "lender"],
 ] as const) {
   if (await repo.findByEmail(email)) {
     console.log("exists", email);

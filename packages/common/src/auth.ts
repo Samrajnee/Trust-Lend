@@ -6,12 +6,12 @@ import { AppError } from "./errors";
 export const JWT_ISSUER = "trustlend-identity";
 export const JWT_AUDIENCE = "trustlend";
 
-export type Role = "applicant" | "officer" | "admin";
+export type Role = "applicant" | "officer" | "admin" | "lender";
 export interface AuthUser {
   id: string;
   role: Role;
 }
-const ROLES: Role[] = ["applicant", "officer", "admin"];
+const ROLES: Role[] = ["applicant", "officer", "admin", "lender"];
 
 /** Keys live in .env as base64 of the PEM text (one line, no newline problems). */
 export function pemFromB64(b64: string): string {

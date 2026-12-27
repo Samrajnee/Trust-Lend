@@ -13,7 +13,7 @@ export interface AppDeps {
 
 const eventSchema = z.strictObject({
   eventId: z.uuid(),
-  service: z.enum(["identity", "kyc", "consent", "scoring", "lending", "review-audit", "sim", "web"]),
+  service: z.enum(["identity", "kyc", "consent", "scoring", "lending", "review-audit", "sim", "web", "lender-onboarding", "marketplace", "ledger", "notifications"]),
   action: z.string().regex(/^[a-z]+(\.[a-z_]+)+$/, "action must look like user.registered"),
   actorId: z.uuid().nullish(),
   correlationId: z.string().min(1).max(100),

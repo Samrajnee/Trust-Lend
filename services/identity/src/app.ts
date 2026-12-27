@@ -25,6 +25,7 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(2),
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(8),
+  role: z.enum(["applicant", "lender"]).default("applicant"),
 });
 
 const loginSchema = z.object({
@@ -58,7 +59,7 @@ export function createApp(deps: AppDeps) {
       fullName: body.fullName,
       email: body.email,
       passwordHash: await hashPassword(body.password),
-      role: "applicant" as const,
+      role: body.role,
       createdAt: new Date(),
     };
     await deps.users.create(user);

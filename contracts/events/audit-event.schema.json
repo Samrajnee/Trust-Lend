@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "eventId": { "type": "string", "format": "uuid" },
-    "service": { "type": "string", "enum": ["identity", "kyc", "consent", "scoring", "lending", "review-audit", "sim", "web"] },
+    "service": { "type": "string", "enum": ["identity", "kyc", "consent", "scoring", "lending", "review-audit", "sim", "web", "lender-onboarding", "marketplace", "ledger", "notifications"] },
     "action": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$", "description": "e.g. user.registered, consent.created" },
     "actorId": { "type": ["string", "null"], "format": "uuid" },
     "correlationId": { "type": "string", "maxLength": 100 },

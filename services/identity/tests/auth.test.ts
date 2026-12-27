@@ -86,4 +86,13 @@ describe("identity", () => {
     expect(res.body.keys[0].kty).toBe("RSA");
     expect(res.body.keys[0].d).toBeUndefined(); // private part must never appear
   });
+
+  it("lets a user register as a lender but never as admin or officer", async () => {
+    const { app } = makeApp();
+    const lender = await request(app).post("/auth/register").send({ ...newUser, email: "lender@example.com", role: "lender" });
+    expect(lender.status).toBe(201);
+    expect(lender.body.role).toBe("lender");
+    const admin = await request(app).post("/auth/register").send({ ...newUser, email: "evil@example.com", role: "admin" });
+    expect(admin.status).toBe(400);
+  });
 });
