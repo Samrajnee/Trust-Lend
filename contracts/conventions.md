@@ -46,6 +46,7 @@ Every non-2xx response must follow this structure:
 | `NOT_FOUND` | 404 |
 | `CONFLICT` | 409 |
 | `INTERNAL_ERROR` | 500 |
+| `UPSTREAM_ERROR` | 502 |
 
 Services may introduce additional specific error codes.
 

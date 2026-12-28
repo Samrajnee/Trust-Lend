@@ -1,4 +1,4 @@
-import { createPublicKey, randomUUID } from "node:crypto";
+import { createHash, createPublicKey, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   AppError,
   correlationMiddleware,
@@ -6,6 +6,8 @@ import {
   errorHandler,
   notFoundHandler,
   requireAuth,
+  SERVICE_TOKEN_SECONDS,
+  signServiceToken,
   signToken,
   type AuthUser,
 } from "@trustlend/common";
@@ -19,6 +21,7 @@ export interface AppDeps {
   privateKeyPem: string;
   publicKeyPem: string;
   emitAudit?: typeof emitAuditEvent;
+  serviceKeys?: Map<string, string>;
 }
 
 const registerSchema = z.object({
@@ -32,6 +35,14 @@ const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
   password: z.string().min(1),
 });
+
+const serviceTokenSchema = z.strictObject({ service: z.string().min(1).max(50) });
+
+function sameSecret(a: string, b: string): boolean {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
 
 const TOKEN_SECONDS = 3600;
 
@@ -87,6 +98,24 @@ export function createApp(deps: AppDeps) {
       payload: {},
     });
     res.json({ token, expiresIn: TOKEN_SECONDS });
+  });
+
+  app.post("/auth/service-token", async (req, res) => {
+    const { service } = serviceTokenSchema.parse(req.body);
+    const provided = req.header("x-service-key") ?? "";
+    const expected = deps.serviceKeys?.get(service);
+    if (!expected || !sameSecret(provided, expected)) {
+      void emit({
+        service: "identity",
+        action: "service.token_denied",
+        actorId: null,
+        correlationId: String(res.locals.correlationId),
+        payload: { caller: service },
+      });
+      throw new AppError(401, "UNAUTHORIZED", "Invalid service credentials");
+    }
+    const token = await signServiceToken(deps.privateKeyPem, service);
+    res.json({ token, expiresIn: SERVICE_TOKEN_SECONDS });
   });
 
   app.get("/auth/me", requireAuth(deps.publicKeyPem), async (_req, res) => {

@@ -4,3 +4,4 @@ export * from "./correlation";
 export * from "./env";
 export * from "./errors";
 export * from "./logger";
+export * from "./service-client";

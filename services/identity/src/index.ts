@@ -1,6 +1,7 @@
 import { createLogger, optionalEnv, pemFromB64, requireEnv } from "@trustlend/common";
 import { createApp } from "./app";
 import { createPgPool, createPgUserRepo } from "./pg-repo";
+import { parseServiceKeys } from "./service-keys";
 
 try {
   process.loadEnvFile(); // reads services/identity/.env when it exists
@@ -13,6 +14,7 @@ const app = createApp({
   users: createPgUserRepo(createPgPool(requireEnv("DATABASE_URL"))),
   privateKeyPem: pemFromB64(requireEnv("JWT_PRIVATE_KEY_B64")),
   publicKeyPem: pemFromB64(requireEnv("JWT_PUBLIC_KEY_B64")),
+  serviceKeys: parseServiceKeys(process.env.SERVICE_KEYS),
 });
 
 const port = Number(optionalEnv("PORT", "4001"));
