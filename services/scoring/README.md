@@ -164,3 +164,10 @@ Validation rules:
 - `requirements.txt`: dependencies
 - `tests/test_main.py`: endpoint tests
 - `tests/test_features.py`: hand-calculated tests for the feature calculation
+
+
+## Seasonality fields in `/features`
+
+- `monthlyIncome`: income per calendar month with data, oldest first (`{"month": "2026-06", "incomePaise": 100000}`). Income is every credit.
+- `leanMonths` / `peakMonths`: months with income below 75% / above 125% of the mean monthly income. Both are empty with fewer than 3 months of data.
+- `seasonalityIndex`: (highest monthly income - lowest) / mean, rounded to 3 decimals; 0 when the mean is 0.

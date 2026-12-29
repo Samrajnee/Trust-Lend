@@ -1,3 +1,4 @@
+
 import logging
 import uuid
 
@@ -26,11 +27,22 @@ def get_correlation_id(request: Request) -> str:
     return getattr(request.state, "correlation_id", None) or str(uuid.uuid4())
 
 
-def error_response(request: Request, status_code: int, code: str, message: str) -> JSONResponse:
+def error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+) -> JSONResponse:
     correlation_id = get_correlation_id(request)
     return JSONResponse(
         status_code=status_code,
-        content={"error": {"code": code, "message": message, "correlationId": correlation_id}},
+        content={
+            "error": {
+                "code": code,
+                "message": message,
+                "correlationId": correlation_id,
+            }
+        },
         headers={CORRELATION_HEADER: correlation_id},
     )
 
@@ -38,14 +50,19 @@ def error_response(request: Request, status_code: int, code: str, message: str) 
 @app.middleware("http")
 async def correlation_id_middleware(request: Request, call_next):
     # Use the caller's id if there is one, otherwise create one.
-    request.state.correlation_id = request.headers.get(CORRELATION_HEADER) or str(uuid.uuid4())
+    request.state.correlation_id = (
+        request.headers.get(CORRELATION_HEADER) or str(uuid.uuid4())
+    )
     response = await call_next(request)
     response.headers[CORRELATION_HEADER] = request.state.correlation_id
     return response
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error_handler(request: Request, exc: RequestValidationError):
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
     details = "; ".join(
         f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
         for error in exc.errors()
@@ -54,18 +71,26 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 
 @app.exception_handler(StarletteHTTPException)
-async def http_error_handler(request: Request, exc: StarletteHTTPException):
+async def http_error_handler(
+    request: Request,
+    exc: StarletteHTTPException,
+):
     # Unknown routes arrive here as 404.
     if exc.status_code == 404:
         return error_response(request, 404, "NOT_FOUND", "Route not found")
+
     if exc.status_code in (400, 422):
         return error_response(request, 400, "VALIDATION_ERROR", str(exc.detail))
+
     return error_response(request, exc.status_code, "HTTP_ERROR", str(exc.detail))
 
 
 @app.exception_handler(Exception)
 async def unexpected_error_handler(request: Request, exc: Exception):
-    logger.exception("Unhandled error, correlationId=%s", get_correlation_id(request))
+    logger.exception(
+        "Unhandled error, correlationId=%s",
+        get_correlation_id(request),
+    )
     return error_response(request, 500, "INTERNAL_ERROR", "Unexpected error")
 
 
@@ -74,6 +99,18 @@ class Features(BaseModel):
     incomeStability: float = Field(ge=0, le=1)
     surplusRatio: float
     lowBalanceDays: StrictInt = Field(ge=0)
+
+
+class MonthlyIncome(BaseModel):
+    month: str
+    incomePaise: StrictInt
+
+
+class SeasonalFeatures(Features):
+    monthlyIncome: list[MonthlyIncome]
+    leanMonths: list[str]
+    peakMonths: list[str]
+    seasonalityIndex: float = Field(ge=0)
 
 
 class ScoreRequest(BaseModel):
@@ -94,6 +131,7 @@ class ScoreResponse(BaseModel):
     confidence: float
     reasons: list[Reason]
 
+
 def _to_date(value):
     """Accept YYYY-MM-DD or a full ISO timestamp such as 2026-06-01T09:30:00Z."""
     if isinstance(value, str):
@@ -101,13 +139,17 @@ def _to_date(value):
             return datetime.date.fromisoformat(value)
         except ValueError:
             pass
+
         try:
             parsed = datetime.datetime.fromisoformat(value)
         except ValueError:
             return value  # not a date or timestamp: pydantic raises the usual 422
+
         if parsed.tzinfo is not None:
             parsed = parsed.astimezone(datetime.timezone.utc)
+
         return parsed.date()
+
     return value
 
 
@@ -130,9 +172,13 @@ def health():
     return {"status": "ok", "service": "scoring"}
 
 
-@app.post("/features", response_model=Features)
+@app.post("/features", response_model=SeasonalFeatures)
 def features_from_transactions(request: FeaturesRequest):
-    transactions = [tx.model_dump(mode="json") for tx in request.transactions]
+    transactions = [
+        tx.model_dump(mode="json")
+        for tx in request.transactions
+    ]
+
     try:
         return compute_features(transactions)
     except UnsortedTransactionsError as error:

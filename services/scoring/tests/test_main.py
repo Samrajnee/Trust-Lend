@@ -71,6 +71,15 @@ def test_features_endpoint_computes_from_transactions():
     assert result["incomeStability"] == pytest.approx(0.75)
     assert result["surplusRatio"] == pytest.approx(0.15625)
     assert result["lowBalanceDays"] == 15
+    # #62: seasonality. Income is 100000 then 60000, so the index is 40000 / 80000 = 0.5.
+    # Only 2 months, so there are no lean or peak months.
+    assert result["monthlyIncome"] == [
+        {"month": "2026-01", "incomePaise": 100000},
+        {"month": "2026-02", "incomePaise": 60000},
+    ]
+    assert result["leanMonths"] == []
+    assert result["peakMonths"] == []
+    assert result["seasonalityIndex"] == 0.5
 
 
 def test_features_endpoint_empty_list_returns_zeros():
@@ -81,6 +90,11 @@ def test_features_endpoint_empty_list_returns_zeros():
         "incomeStability": 0.0,
         "surplusRatio": 0.0,
         "lowBalanceDays": 0,
+        # #62
+        "monthlyIncome": [],
+        "leanMonths": [],
+        "peakMonths": [],
+        "seasonalityIndex": 0.0,
     }
 
 
