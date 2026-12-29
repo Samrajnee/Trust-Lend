@@ -80,7 +80,8 @@ export function createServiceClient(options: ServiceClientOptions) {
           // not JSON
         }
         if (!res.ok) {
-          if (res.status === 401 || res.status === 403) {
+          const failureCode = (data as { error?: { code?: string } } | null)?.error?.code;
+          if ((res.status === 401 || res.status === 403) && (!failureCode || failureCode === "UNAUTHORIZED" || failureCode === "FORBIDDEN")) {
             log.error("service call refused", { baseUrl, path, status: res.status, correlationId });
             throw new AppError(502, "UPSTREAM_ERROR", "Another service refused this service's credentials");
           }

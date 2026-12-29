@@ -100,3 +100,9 @@ describe("service client", () => {
     await expect(t.client.call("http://svc", "/a")).rejects.toMatchObject({ status: 502, code: "UPSTREAM_ERROR" });
   });
 });
+describe("service client business errors", () => {
+  it("passes a business 403 such as CONSENT_NOT_ACTIVE through", async () => {
+    const t = setup([json(403, { error: { code: "CONSENT_NOT_ACTIVE", message: "Consent is not active" } })]);
+    await expect(t.client.call("http://svc", "/a")).rejects.toMatchObject({ status: 403, code: "CONSENT_NOT_ACTIVE" });
+  });
+});
