@@ -138,6 +138,18 @@ class Features(BaseModel):
     lowBalanceDays: StrictInt = Field(ge=0)
 
 
+class MonthlyIncome(BaseModel):
+    month: str
+    incomePaise: StrictInt
+
+
+class SeasonalFeatures(Features):
+    monthlyIncome: list[MonthlyIncome]
+    leanMonths: list[str]
+    peakMonths: list[str]
+    seasonalityIndex: float = Field(ge=0)
+
+
 class ScoreRequest(BaseModel):
     applicantId: UUID
     features: Features
@@ -200,7 +212,7 @@ def health():
 
 @app.post(
     "/features",
-    response_model=Features,
+    response_model=SeasonalFeatures,
     dependencies=[Depends(require_lending_service)],
 )
 def features_from_transactions(request: FeaturesRequest):

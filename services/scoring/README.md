@@ -181,3 +181,9 @@ Environment variables:
 
 `/score` sends a `score.computed` audit event (applicant id, band, confidence). It makes 3 attempts
 with an 8 second timeout and never fails the request if the audit service is down.
+
+## Seasonality fields in `/features`
+
+- `monthlyIncome`: income per calendar month with data, oldest first (`{"month": "2026-06", "incomePaise": 100000}`). Income is every credit.
+- `leanMonths` / `peakMonths`: months with income below 75% / above 125% of the mean monthly income. Both are empty with fewer than 3 months of data.
+- `seasonalityIndex`: (highest monthly income - lowest) / mean, rounded to 3 decimals; 0 when the mean is 0.
