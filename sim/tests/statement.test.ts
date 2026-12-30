@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { generateStatement } from "../src/generator/statement";
 import { describe, expect, it } from "vitest";
 import { createRng, intBetween } from "../src/lib/rng";
@@ -181,6 +182,89 @@ describe("statement stress checks", () => {
       ).length;
 
       expect(lowBalanceCount).toBeGreaterThanOrEqual(5);
+    }
+  });
+});
+
+describe("UUID and timestamp requirements", () => {
+  it("generates valid UUIDs without duplicates within a statement", () => {
+    const transactions = generateStatement({
+      profile: "steady_salaried",
+      seed: 101,
+    });
+
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    const ids = transactions.map((transaction) => transaction.id);
+
+    expect(ids.every((id) => uuidPattern.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("does not reuse transaction IDs across different seeds", () => {
+    const first = generateStatement({
+      profile: "steady_salaried",
+      seed: 101,
+    });
+
+    const second = generateStatement({
+      profile: "steady_salaried",
+      seed: 202,
+    });
+
+    const firstIds = new Set(first.map((transaction) => transaction.id));
+
+    expect(
+      second.some((transaction) => firstIds.has(transaction.id)),
+    ).toBe(false);
+  });
+
+  it("generates ISO UTC timestamps at midnight", () => {
+    const transactions = generateStatement({
+      profile: "steady_salaried",
+      seed: 101,
+    });
+
+    for (const transaction of transactions) {
+      expect(transaction.date).toMatch(
+        /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/,
+      );
+    }
+  });
+});
+
+describe("seed 42 financial regression", () => {
+  it("preserves the original amounts and balances", () => {
+    const expectedFingerprints = [
+      [
+        "steady_salaried",
+        "926ced844da45f7f62dad6cab7f3778a9b2fc4dfa8fcbfdd3542a81fb43c59d3",
+      ],
+      [
+        "gig_irregular",
+        "3e67c4773b57bb863df5a77477e6411142388d8ef5b0894d8f41341447bdbd56",
+      ],
+      [
+        "low_balance_risky",
+        "f8311bee6fa449255eb2a3a9e5391f4d10f7278a69d73055461196a865aa0923",
+      ],
+    ] as const;
+
+    for (const [profile, expectedFingerprint] of expectedFingerprints) {
+      const financialData = generateStatement({
+        profile,
+        seed: 42,
+      }).map((transaction) => [
+        transaction.amountPaise,
+        transaction.balancePaise,
+      ]);
+
+      const actualFingerprint = createHash("sha256")
+        .update(JSON.stringify(financialData))
+        .digest("hex");
+
+      expect(actualFingerprint).toBe(expectedFingerprint);
     }
   });
 });
