@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { useAuth, type Role } from "@/lib/auth";
 
 const links: Record<Role, { href: string; label: string }[]> = {
-  applicant: [{ href: "/applicant", label: "Dashboard" }],
+  applicant: [
+    { href: "/applicant", label: "Dashboard" },
+    { href: "/applicant/consent", label: "Consent" },
+    { href: "/applicant/plan", label: "Apply for a loan" },
+    { href: "/applicant/loan", label: "Loan status" },
+  ],
   officer: [{ href: "/officer", label: "Review queue" }],
   admin: [{ href: "/admin", label: "Audit" }],
   lender: [{ href: "/lender", label: "Dashboard" }],
