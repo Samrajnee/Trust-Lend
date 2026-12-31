@@ -31,7 +31,6 @@ export function RegisterForm({ onSubmit }: { onSubmit: (values: RegisterValues) 
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
 
   const errors: Errors = submitted ? validate(values) : {};
 
@@ -43,12 +42,10 @@ export function RegisterForm({ onSubmit }: { onSubmit: (values: RegisterValues) 
     event.preventDefault();
     setSubmitted(true);
     setFailure(null);
-    setDone(false);
     if (Object.keys(validate(values)).length > 0) return;
     setLoading(true);
     try {
       await onSubmit(values);
-      setDone(true);
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally {
@@ -97,11 +94,6 @@ export function RegisterForm({ onSubmit }: { onSubmit: (values: RegisterValues) 
       {failure && (
         <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
           {failure}
-        </p>
-      )}
-      {done && (
-        <p role="status" className="rounded-md bg-accent px-3 py-2 text-sm text-brand">
-          Submitted. This is a demo, so no account is created yet.
         </p>
       )}
       <Button type="submit" disabled={loading} aria-busy={loading} className="w-full">

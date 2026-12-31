@@ -8,6 +8,7 @@ const links: Record<Role, { href: string; label: string }[]> = {
   applicant: [{ href: "/applicant", label: "Dashboard" }],
   officer: [{ href: "/officer", label: "Review queue" }],
   admin: [{ href: "/admin", label: "Audit" }],
+  lender: [{ href: "/lender", label: "Dashboard" }],
 };
 
 export function Nav() {

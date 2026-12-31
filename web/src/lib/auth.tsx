@@ -3,7 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TOKEN_KEY } from "./api";
 
-export type Role = "applicant" | "officer" | "admin";
+export type Role = "applicant" | "officer" | "admin" | "lender";
+
+export function homePath(role: Role): string {
+  return role === "officer" ? "/officer" : role === "admin" ? "/admin" : role === "lender" ? "/lender" : "/applicant";
+}
 interface Session {
   token: string;
   role: Role;
@@ -14,7 +18,7 @@ interface AuthValue {
   role: Role | null;
   userId: string | null;
   ready: boolean;
-  login: (token: string) => void;
+  login: (token: string) => Role | null;
   logout: () => void;
 }
 
@@ -57,7 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // storage unavailable
     }
-    setSession(decode(token));
+    const next = decode(token);
+    setSession(next);
+    return next?.role ?? null;
   }, []);
 
   const logout = useCallback(() => {
