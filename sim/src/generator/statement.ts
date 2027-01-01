@@ -1,5 +1,5 @@
 
-import { createRng, intBetween } from "../lib/rng";
+import { createRng, createUuid, createUuidRng, intBetween } from "../lib/rng";
 import type {
   GenerateStatementOptions,
   Transaction,
@@ -80,6 +80,7 @@ export function generateStatement({
 
   const firstDate = parseStartDate(startDate);
   const rng = createRng(seed);
+  const uuidRng = createUuidRng(seed);
   const pending: PendingTransaction[] = [];
   let order = 0;
 
@@ -298,9 +299,9 @@ export function generateStatement({
 
     balance = nextBalance;
 
-    result.push({
-      id: `txn-${String(result.length + 1).padStart(6, "0")}`,
-      date: item.date,
+       result.push({
+      id: createUuid(uuidRng),
+      date: `${item.date}T00:00:00.000Z`,
       description: item.description,
       amountPaise: amount,
       balancePaise: balance,
