@@ -36,7 +36,7 @@ Still on sample data: the ID upload page, the lender screens and the landing pag
 - **Human in the loop:** the AI explains, an officer decides. Unclear matches and low-confidence scores will go to a review queue.
 - **Accountable:** every service writes to the same tamper-evident log.
 - **Fits the borrower's income:** repayment plans follow the income cycle, and an affordability check stops loans that would squeeze the borrower (built).
-- **Marketplace (planned):** lending institutions, banks and individual lenders publish loan and grant offers. Everyone can browse them, applicants see best matches with a reason, and each lender's own officers decide applications to their offers.
+- **Marketplace (planned):** lending institutions, banks and individual lenders publish loan and grant offers. Everyone can browse them, applicants see best matches with a reason, and TrustLend's officers decide applications (lenders' own officers may be added later).
 - **Further differentiators (in design):** a model fingerprint, a PII guard and a duplicate-ID check. One more differentiator module will plug into the reserved slot in the architecture.
 
 ## Who uses TrustLend
@@ -44,9 +44,9 @@ Still on sample data: the ID upload page, the lender screens and the landing pag
 | Role | What they do | Status |
 |---|---|---|
 | **Applicant** | Gives consent, gets a score with reasons, chooses a repayment plan, applies, and sees the decision. | Built. Browsing offers and repayments are planned. |
-| **Lender organisation** (bank, lending institution or individual) | Registers, is verified by an admin, and publishes loan and grant offers. | Planned |
-| **Lender officer** | Reviews applications made to their own organisation's offers and approves or rejects with a written reason. | Planned. Today one TrustLend officer role decides every application. |
-| **Platform admin** | Reads and verifies the audit log, and will verify lender organisations. | Audit log built. Verification planned. |
+| **Lender organisation** (bank, lending institution or individual) | Registers, is verified by an admin, and publishes loan and grant offers. | Registration and verification built. Offers planned. |
+| **TrustLend officer** | Reviews every application (score, reasons, income facts, plan) and approves or rejects with a written reason. | Built |
+| **Platform admin** | Reads and verifies the audit log, and verifies lender organisations. | Built |
 
 ## The journeys
 
@@ -61,10 +61,10 @@ Still on sample data: the ID upload page, the lender screens and the landing pag
 8. If approved, the money is disbursed and repaid through a simulated ledger (planned).
 
 **Lender organisation (planned)**
-1. Registers as a bank, lending institution or individual lender.
+1. Registers as a bank, lending institution or individual lender and accepts the risk declarations.
 2. An admin verifies the organisation.
 3. Publishes offers: loans or grants, with amount range, period, interest rate and who they are for.
-4. Its officers (or the individual lender) review applications to those offers, with the score, reasons and income summary, and decide.
+4. TrustLend's officers review applications to those offers, with the score, reasons and income summary, and decide.
 5. Approved loans are disbursed and repaid through the simulated ledger.
 
 ## Architecture
@@ -78,8 +78,8 @@ flowchart TD
     scoring["scoring (Python): features, score, reasons"]
     lending["lending: quotes, applications, decisions"]
   end
-  subgraph lenderside["Lender side (planned)"]
-    lonb["lender-onboarding: organisations, officers, verification"]
+  subgraph lenderside["Lender side"]
+    lonb["lender-onboarding: organisations, verification"]
     market["marketplace: offers, best matches"]
     ledger["ledger: disbursement, repayments"]
     usp["Differentiator slot (in design)"]
@@ -100,10 +100,8 @@ flowchart TD
   lending --> consent
   lending --> scoring
   lending -- offer terms --> market
-  lending -- officer's organisation --> lonb
   market --> lonb
   lending -- disburse and collect --> ledger
-  lonb --> sim
   ledger --> sim
   lending -.reminders.-> notify
   identity -.events.-> audit
@@ -118,9 +116,9 @@ flowchart TD
   classDef active fill:#E1F3EC,stroke:#0B5A44,color:#0B5A44,stroke-width:2px;
   classDef partial fill:#FAEBD7,stroke:#B7791F,color:#6b4410;
   classDef planned fill:#f2f2f2,stroke:#999999,color:#555555,stroke-dasharray:4 3;
-  class identity,audit,consent,sim active;
+  class identity,audit,consent,sim,lonb active;
   class lending,scoring,web partial;
-  class kyc,lonb,market,ledger,usp,notify planned;
+  class kyc,market,ledger,usp,notify planned;
 ```
 
 Green = **active** (works end to end). Amber = **partial** (runs, with some features built). Gray dashed = **planned** (skeleton or not started).
@@ -136,15 +134,15 @@ How the pieces fit together:
 
 | Service | Port | Tech | Status | Today | Next |
 |---|---|---|---|---|---|
-| **identity** | 4001 | TypeScript, Express 5, Postgres | Active | Register, login, signed tokens, key endpoint, `/auth/me`, service tokens, roles (applicant, officer, admin, lender) | Officers of lender organisations |
+| **identity** | 4001 | TypeScript, Express 5, Postgres | Active | Register, login, signed tokens, key endpoint, `/auth/me`, service tokens, roles (applicant, officer, admin, lender) | None planned |
 | **review-audit** | 4005 | TypeScript, Express 5, Postgres | Active | Hash-chained log, list, `/audit/verify` | Review queue, insert-only database role |
 | **consent** | 4003 | TypeScript, Express 5, Postgres | Active | Create, list, revoke, expiry, statement release to lending only | Statement window on whole calendar months |
 | **sim** | 4006 | TypeScript, Express 5 | Active | Seeded statement generator, mock bank, consent-gated mock Account Aggregator, service-token protected | Standard timestamps and ids, more overlap between profiles, payment rail |
-| **lending** | 4004 | TypeScript, Express 5, Postgres | Partial | Quotes, applications with two plans and an affordability check, officer decisions | Offer-based terms, per-lender decisions, repayment records |
+| **lending** | 4004 | TypeScript, Express 5, Postgres | Partial | Quotes, applications with two plans and an affordability check, officer decisions | Offer-based terms, repayment records |
 | **scoring** | 4007 | Python, FastAPI | Partial | `/features` (with seasonality), service-token check, audit events. `/score` is still a stub | Trained model, reasons, confidence |
 | **web** | 3000 | Next.js, Tailwind | Partial | Wired: login, register, applicant dashboard, consent, plan, loan status, officer queue, admin audit. Sample data: ID upload, lender screens, landing | Marketplace and lender screens, landing page |
 | **kyc** | 4002 | TypeScript | Skeleton | Health, token check, audit event | ID intake, fuzzy screening, document risk tier, duplicate-ID check |
-| **lender-onboarding** | 4008 | TypeScript | Skeleton | Health, token check, audit event | Organisations, officers, verification |
+| **lender-onboarding** | 4008 | TypeScript, Express 5, Postgres | Active | Register an organisation with risk declarations, admin verification, lookups for marketplace | Bank-account check (mock) |
 | **marketplace** | 4009 | TypeScript | Skeleton | Health, token check, audit event | Loan and grant offers, public list, best matches |
 | **ledger** | 4010 | TypeScript | Skeleton | Health, token check, audit event | Simulated disbursement and repayments |
 | **notifications** | 4011 | Java, Spring Boot | Planned | None | Repayment reminders |
@@ -200,7 +198,7 @@ services/
   lending/             quotes, applications, officer decisions
   review-audit/        hash-chained audit log and review queue
   scoring/             Python scoring service
-  lender-onboarding/   lender organisations and verification (skeleton)
+  lender-onboarding/   lender organisations and admin verification
   marketplace/         loan and grant offers, matching (skeleton)
   ledger/              simulated disbursement and repayments (skeleton)
 sim/                   mock bank and mock Account Aggregator
@@ -228,7 +226,7 @@ cd Trust-Lend
 pnpm install
 ```
 
-**1. Create databases.** One Neon project each for `identity`, `review-audit`, `consent` and `lending`.
+**1. Create databases.** One Neon project each for `identity`, `review-audit`, `consent`, `lending` and `lender-onboarding`.
 
 **2. Generate keys.** `node tools/gen-keys.mjs` prints the signing keys and a service key. Keep them private.
 
@@ -243,7 +241,8 @@ pnpm install
 | sim | `PORT`, `JWT_PUBLIC_KEY_B64` |
 | scoring | `JWT_PUBLIC_KEY_B64`, `AUDIT_SERVICE_KEY`, `REVIEW_AUDIT_URL` |
 | kyc | `PORT`, `JWT_PUBLIC_KEY_B64`, `AUDIT_SERVICE_KEY`, `REVIEW_AUDIT_URL` |
-| lender-onboarding, marketplace, ledger | `PORT`, `JWT_PUBLIC_KEY_B64`, `AUDIT_SERVICE_KEY`, `REVIEW_AUDIT_URL`, `SERVICE_KEY`, `IDENTITY_URL` |
+| lender-onboarding | `PORT`, `DATABASE_URL`, `JWT_PUBLIC_KEY_B64`, `AUDIT_SERVICE_KEY`, `REVIEW_AUDIT_URL` |
+| marketplace, ledger | `PORT`, `JWT_PUBLIC_KEY_B64`, `AUDIT_SERVICE_KEY`, `REVIEW_AUDIT_URL`, `SERVICE_KEY`, `IDENTITY_URL` |
 
 The public key and the audit service key must be identical in every service.
 
@@ -257,6 +256,7 @@ pnpm --filter @trustlend/identity seed
 pnpm --filter @trustlend/review-audit migrate
 pnpm --filter @trustlend/consent migrate
 pnpm --filter @trustlend/lending migrate
+pnpm --filter @trustlend/lender-onboarding migrate
 ```
 
 `seed` creates a demo officer, admin and lender (`officer@trustlend.test`, `admin@trustlend.test`, `lender@trustlend.test`). Set `SEED_PASSWORD` to choose their password.
@@ -298,7 +298,7 @@ If a Neon host name will not resolve on your network, set your DNS servers to 1.
 
 1. **Foundations (done):** identity, audit chain, shared packages, contracts, CI, service tokens, UI shell, demo scripts.
 2. **Borrower pipeline (mostly done):** consent, mock bank and Account Aggregator, scoring features, quotes, applications with income-cycle plans and an affordability check, officer decisions, and web wiring. Still to do: the trained model with reasons, ID screening (kyc), repayment records and reminders.
-3. **Lender marketplace (planned):** lender organisations and verification, loan and grant offers, a marketplace everyone can browse, best matches for applicants, per-lender officer decisions, and simulated disbursement and repayments.
+3. **Lender marketplace (in progress):** lender organisations and admin verification are built. Still to do: loan and grant offers, a marketplace everyone can browse, best matches for applicants, and simulated disbursement and repayments.
 4. **Trust and polish (planned):** PII guard, model fingerprint, duplicate-ID check, the differentiator module, landing page and final demo. Final presentation: 15 Jan 2027.
 
 **Known limits:**
@@ -307,6 +307,7 @@ If a Neon host name will not resolve on your network, set your DNS servers to 1.
 - `/score` is a stub until the trained model lands. The model will be trained on synthetic data, so it learns our generator's rules. We plan to test it on a public dataset too.
 - Revoking consent stops any further reading of the bank statement, but it does not withdraw an application that was already assessed.
 - The statement window is the last 210 days, which can start mid-month. A fix to whole calendar months is planned.
+- Every application is decided by TrustLend's own officers. Lender-side officers are not built.
 - ID upload, the lender screens and the landing page use sample data, and kyc is not connected yet.
 - Tokens are stored in the browser's local storage, which is acceptable for a prototype but not for production.
 
